@@ -3,20 +3,74 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>My Advent of AI Slop entry</title>
-    <meta name="description" content="Made for Advent of AI Slop, December 2026." />
+    <title>Snow globe of anywhere, Advent of AI Slop</title>
+    <meta name="description" content="Pick a place on the map and get a snow globe of its buildings and parks. Made for Advent of AI Slop, December 2026." />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="My Advent of AI Slop entry" />
-    <meta property="og:description" content="Made for Advent of AI Slop, December 2026." />
+    <meta property="og:title" content="Snow globe of anywhere, Advent of AI Slop" />
+    <meta property="og:description" content="Pick a place on the map and get a snow globe of its buildings and parks." />
     <meta property="og:url" content="%VITE_SITE_URL%/" />
     <meta property="og:image" content="%VITE_SITE_URL%/preview.png" />
     <meta name="twitter:card" content="summary_large_image" />
+    <style>
+      :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+      body { margin: 0; min-height: 100vh; background: linear-gradient(#1b2d44, #0d1622); color: #eef4fb; }
+      main { max-width: 1200px; margin: 0 auto; padding: 4.5rem 1rem 1.5rem; }
+      h1 { margin: 0 0 0.25rem; font-size: 1.8rem; }
+      header p { margin: 0 0 1.25rem; opacity: 0.8; }
+      .layout { display: grid; gap: 1.25rem; grid-template-columns: 1fr; }
+      @media (min-width: 900px) { .layout { grid-template-columns: 1fr 1fr; } }
+      .pick, .globe { background: rgba(255, 255, 255, 0.05); border-radius: 0.75rem; padding: 1rem; }
+      form { display: flex; gap: 0.5rem; margin-bottom: 0.5rem; }
+      input[type="search"] { flex: 1; min-width: 0; padding: 0.5rem; border-radius: 0.4rem; border: 1px solid #567; }
+      button { padding: 0.5rem 0.9rem; border: 0; border-radius: 0.4rem; background: #b8232f; color: #fff; font-weight: 600; cursor: pointer; }
+      button:disabled { opacity: 0.5; cursor: default; }
+      #results { list-style: none; margin: 0 0 0.5rem; padding: 0; display: grid; gap: 0.3rem; }
+      #results button { width: 100%; text-align: left; background: #2b3f5a; font-weight: 400; font-size: 0.85rem; }
+      #map { height: 340px; border-radius: 0.5rem; margin-bottom: 0.75rem; }
+      .row { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.5rem; }
+      #globe { width: 100%; aspect-ratio: 1; display: block; touch-action: none; }
+      .globe button { margin-top: 0.75rem; }
+      #status { min-height: 1.4em; margin: 0.5rem 0 0; }
+      footer { margin-top: 1.25rem; font-size: 0.8rem; opacity: 0.75; }
+      footer a { color: #cfe3ff; }
+    </style>
     <script type="module" src="./src/badge.ts"></script>
     <script type="module" src="./src/main.ts"></script>
   </head>
   <body>
     <!-- day: the day of December this was made for, 1 to 24. name: the title of that day. -->
-    <advent-badge day="1" name="Living fishtank"></advent-badge>
-    <main id="app"></main>
+    <advent-badge day="3" name="Snow globe"></advent-badge>
+    <main id="app">
+      <header>
+        <h1>Snow globe of anywhere</h1>
+        <p>Pick a place on the map, or search for one. Then get a snow globe of its buildings and parks.</p>
+      </header>
+      <div class="layout">
+        <section class="pick">
+          <form id="search">
+            <input id="query" type="search" placeholder="Search a place, e.g. Rynek Główny, Kraków" required />
+            <button type="submit">Search</button>
+          </form>
+          <ul id="results"></ul>
+          <div id="map" aria-label="Map: click to pick a place"></div>
+          <div class="row">
+            <label for="radius">Radius</label>
+            <input id="radius" type="range" min="100" max="500" step="25" value="250" />
+            <output id="radius-out" for="radius">250 m</output>
+          </div>
+          <button id="make" type="button" disabled>Make snow globe</button>
+          <p id="status" role="status">Click the map to pick a place.</p>
+        </section>
+        <section class="globe">
+          <canvas id="globe" aria-label="Snow globe. Double-click to shake."></canvas>
+          <button id="shake" type="button">Shake</button>
+        </section>
+      </div>
+      <footer>
+        Map and buildings: &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors
+        (ODbL). Search by <a href="https://nominatim.openstreetmap.org/">Nominatim</a>, data by the
+        <a href="https://overpass-api.de/">Overpass API</a>.
+      </footer>
+    </main>
   </body>
 </html>
