@@ -3,11 +3,13 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Projected } from './geo';
 
-// Scene units: the glass dome has radius 1 and is centred on the origin.
-const CUT_Y = -0.9; // the glass is cut flat here and sits on the base
-const CUT_RADIUS = Math.sqrt(1 - CUT_Y * CUT_Y); // radius of that flat edge, about 0.44
-const GROUND_Y = -0.6; // top of the snowy platform
-const GROUND_RADIUS = 0.6;
+// Scene units: the glass is a half-sphere of radius 1, cut flat at the equator (y = 0).
+// The wooden platform below it has the same radius and is a third of the whole globe high:
+// 0.5 of platform + 1 of glass = 1.5, and 0.5 is a third of that.
+const RADIUS = 1;
+const PLATFORM_HEIGHT = 0.5;
+const GROUND_Y = 0; // the snow floor, level with the rim of the glass
+const GROUND_RADIUS = 0.93; // the town covers almost the whole floor, with a thin wooden rim
 const SNOW_COUNT = 1400;
 const WALLS = ['#e8d8c4', '#d9c7b0', '#c9d6df', '#f1e7d0', '#b9c4cc', '#e3b8a4', '#d7e3c8'];
 
@@ -28,9 +30,9 @@ export class SnowGlobe {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.setClearColor(0x000000, 0);
 
-    this.camera.position.set(0, 0.6, 3.2);
+    this.camera.position.set(0, 1.0, 3.6);
     this.controls = new OrbitControls(this.camera, canvas);
-    this.controls.target.set(0, -0.15, 0);
+    this.controls.target.set(0, 0.3, 0);
     this.controls.enableDamping = true;
     this.controls.enablePan = false;
     this.controls.minDistance = 2;
@@ -42,7 +44,7 @@ export class SnowGlobe {
     sun.position.set(1.5, 3, 2);
     this.scene.add(sun);
 
-    this.scene.add(this.makeBase(), this.makeFloor(), this.makeGlass(), this.city, this.makeSnow());
+    this.scene.add(this.makePlatform(), this.makeFloor(), this.makeGlass(), this.city, this.makeSnow());
 
     new ResizeObserver(() => this.resize()).observe(canvas);
     canvas.addEventListener('dblclick', () => this.shake());
@@ -102,39 +104,31 @@ export class SnowGlobe {
     addMesh(water, new THREE.MeshStandardMaterial({ color: '#7fb3d5', roughness: 0.3, metalness: 0.1 }));
   }
 
-  // A wooden base that starts at the cut edge of the glass and flares out below it, like a real snow globe.
-  private makeBase(): THREE.Group {
-    const profile = [
-      new THREE.Vector2(0, -1.25),
-      new THREE.Vector2(1.12, -1.25),
-      new THREE.Vector2(1.12, -1.12),
-      new THREE.Vector2(1.04, -1.0),
-      new THREE.Vector2(0.75, -0.92),
-      new THREE.Vector2(CUT_RADIUS, CUT_Y),
-    ];
+  // The wooden platform: a cylinder of the globe's radius, one third of the whole height, with a brass ring on top.
+  private makePlatform(): THREE.Group {
     const wood = new THREE.Mesh(
-      new THREE.LatheGeometry(profile, 96),
-      new THREE.MeshStandardMaterial({ color: '#6b4423', roughness: 0.7, side: THREE.DoubleSide }),
+      new THREE.CylinderGeometry(RADIUS, RADIUS, PLATFORM_HEIGHT, 128).translate(0, -PLATFORM_HEIGHT / 2, 0),
+      new THREE.MeshStandardMaterial({ color: '#6b4423', roughness: 0.7 }),
     );
     const brass = new THREE.Mesh(
-      new THREE.TorusGeometry(CUT_RADIUS, 0.02, 16, 96),
+      new THREE.TorusGeometry(RADIUS, 0.02, 16, 128),
       new THREE.MeshStandardMaterial({ color: '#c9a24a', metalness: 0.8, roughness: 0.3 }),
     );
     brass.rotation.x = Math.PI / 2;
-    brass.position.y = CUT_Y;
     const group = new THREE.Group();
     group.add(wood, brass);
     return group;
   }
 
-  // The platform the town stands on: it tapers from the glass edge (CUT_RADIUS) up to GROUND_RADIUS, so it fits inside the dome.
+  // The snow floor the town stands on, level with the rim of the glass.
   private makeFloor(): THREE.Mesh {
-    const height = GROUND_Y - CUT_Y;
-    const geometry = new THREE.CylinderGeometry(GROUND_RADIUS, CUT_RADIUS, height, 96);
-    geometry.translate(0, (GROUND_Y + CUT_Y) / 2, 0);
+    const geometry = new THREE.CircleGeometry(GROUND_RADIUS, 128);
+    geometry.rotateX(-Math.PI / 2);
+    geometry.translate(0, GROUND_Y + 0.001, 0);
     return new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: '#f4f8ff', roughness: 1 }));
   }
 
+  // The glass: only the upper half of the sphere, so it ends in a flat edge on the platform.
   private makeGlass(): THREE.Mesh {
     const material = new THREE.MeshPhysicalMaterial({
       color: 0xffffff,
@@ -143,8 +137,7 @@ export class SnowGlobe {
       opacity: 0.18,
       depthWrite: false,
     });
-    // Only the part above CUT_Y: the glass ends in a flat edge that sits on the base, as in a real globe.
-    const geometry = new THREE.SphereGeometry(1, 96, 64, 0, Math.PI * 2, 0, Math.acos(CUT_Y));
+    const geometry = new THREE.SphereGeometry(RADIUS, 96, 64, 0, Math.PI * 2, 0, Math.PI / 2);
     return new THREE.Mesh(geometry, material);
   }
 
@@ -169,18 +162,20 @@ export class SnowGlobe {
 
   private respawn(arr: Float32Array, j: number, anywhere: boolean): void {
     if (anywhere) {
+      // Anywhere inside the glass, above the floor.
       let x = 0;
       let y = 0;
       let z = 0;
       do {
         x = Math.random() * 2 - 1;
-        y = Math.random() * 2 - 1;
+        y = Math.random();
         z = Math.random() * 2 - 1;
       } while (x * x + y * y + z * z > 0.7 || y < GROUND_Y + 0.05);
       arr[j] = x;
       arr[j + 1] = y;
       arr[j + 2] = z;
     } else {
+      // Back up near the top of the glass, to fall again.
       const angle = Math.random() * Math.PI * 2;
       const r = Math.sqrt(Math.random()) * 0.55;
       arr[j] = r * Math.cos(angle);
