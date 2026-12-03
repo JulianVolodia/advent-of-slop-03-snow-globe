@@ -3,11 +3,26 @@
 
 export type LatLon = { lat: number; lon: number };
 export type Place = { name: string; center: LatLon };
-export type Kind = 'building' | 'park' | 'water';
+export type Kind = 'building' | 'park' | 'water' | 'road';
 type Pt = [number, number];
 
-export type Feature = { kind: Kind; ring: LatLon[]; height: number };
-export type Projected = { kind: Kind; rings: Pt[]; height: number };
+// For buildings `height` is in metres; for roads `width` is in metres and `ring` is the centre line, not closed.
+export type Feature = { kind: Kind; ring: LatLon[]; height: number; width?: number };
+export type Projected = { kind: Kind; rings: Pt[]; height: number; width?: number };
+
+// Real road widths in metres, by OpenStreetMap `highway` value.
+const ROAD_WIDTH_M: Record<string, number> = {
+  motorway: 24,
+  trunk: 20,
+  primary: 14,
+  secondary: 12,
+  tertiary: 10,
+  unclassified: 8,
+  residential: 7,
+  living_street: 6,
+  pedestrian: 5,
+  service: 4,
+};
 
 // Public mirrors, tried in order. overpass-api.de answered 406 to a test request, so a mirror is kept as fallback.
 const OVERPASS_TIMEOUT_MS = 20_000;
@@ -55,6 +70,11 @@ function describe(error: unknown): string {
 function toFeature(way: OverpassWay): Feature | null {
   const tags = way.tags ?? {};
   const geometry = way.geometry ?? [];
+  if (tags['highway']) {
+    // A road is a centre line: keep every point, even the last one.
+    if (geometry.length < 2) return null;
+    return { kind: 'road', ring: geometry, height: 0, width: ROAD_WIDTH_M[tags['highway']] ?? 6 };
+  }
   if (geometry.length < 3) return null;
   // Closed ways repeat their first point at the end; drop it.
   const ring = geometry.slice(0, -1);
@@ -72,6 +92,7 @@ export async function fetchArea(center: LatLon, radius: number): Promise<Feature
     `way["leisure"="park"]${around};` +
     `way["landuse"~"^(grass|forest|meadow|recreation_ground)$"]${around};` +
     `way["natural"="water"]${around};` +
+    `way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|pedestrian|service)$"]${around};` +
     `);out geom;`;
 
   const reasons: string[] = [];
@@ -105,10 +126,47 @@ export function project(features: Feature[], center: LatLon, radius: number): Pr
   const out: Projected[] = [];
   for (const feature of features) {
     const ring = feature.ring.map((p): Pt => [(p.lon - center.lon) * kx, -(p.lat - center.lat) * kz]);
+    if (feature.kind === 'road') {
+      // Roads become one piece per segment, each cut to the circle, so none sticks out past the platform.
+      for (let i = 0; i + 1 < ring.length; i++) {
+        const piece = clipSegment(ring[i]!, ring[i + 1]!, circle);
+        if (piece) out.push({ kind: 'road', rings: piece, height: 0, width: feature.width ?? 6 });
+      }
+      continue;
+    }
     const rings = clipPolygon(ring, circle);
     if (rings.length >= 3) out.push({ kind: feature.kind, rings, height: feature.height });
   }
   return out;
+}
+
+// Cuts the segment p0-p1 to the convex, counter-clockwise polygon `clip` (Cyrus-Beck). Null if nothing is left.
+function clipSegment(p0: Pt, p1: Pt, clip: Pt[]): [Pt, Pt] | null {
+  const dx = p1[0] - p0[0];
+  const dz = p1[1] - p0[1];
+  let tEnter = 0;
+  let tLeave = 1;
+  for (let i = 0; i < clip.length; i++) {
+    const a = clip[i]!;
+    const b = clip[(i + 1) % clip.length]!;
+    const ex = b[0] - a[0];
+    const ez = b[1] - a[1];
+    const inside = (p: Pt): number => ex * (p[1] - a[1]) - ez * (p[0] - a[0]);
+    const f0 = inside(p0);
+    const fd = inside(p1) - f0; // the signed side changes linearly along the segment
+    if (fd === 0) {
+      if (f0 < 0) return null;
+      continue;
+    }
+    const t = -f0 / fd;
+    if (fd > 0) tEnter = Math.max(tEnter, t);
+    else tLeave = Math.min(tLeave, t);
+    if (tEnter > tLeave) return null;
+  }
+  return [
+    [p0[0] + dx * tEnter, p0[1] + dz * tEnter],
+    [p0[0] + dx * tLeave, p0[1] + dz * tLeave],
+  ];
 }
 
 function circlePolygon(r: number, n: number): Pt[] {

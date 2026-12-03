@@ -58,6 +58,31 @@ describe('project', () => {
     }
   });
 
+  it('cuts a road that crosses the circle to its width, so it ends at the edge', () => {
+    const radius = 250;
+    const road: Feature[] = [
+      {
+        kind: 'road',
+        ring: [
+          { lat: centre.lat, lon: centre.lon - 0.02 },
+          { lat: centre.lat, lon: centre.lon + 0.02 },
+        ],
+        height: 0,
+        width: 14,
+      },
+    ];
+    const pieces = project(road, centre, radius);
+    expect(pieces).toHaveLength(1);
+    expect(pieces[0]!.kind).toBe('road');
+    expect(pieces[0]!.width).toBe(14);
+    for (const [x, z] of pieces[0]!.rings) {
+      expect(Math.hypot(x, z)).toBeLessThanOrEqual(radius * 0.97 + 1e-6);
+    }
+    // The cut ends are on the circle, not at the original far-away points.
+    const [a, b] = pieces[0]!.rings;
+    expect(Math.abs(a![0] - b![0])).toBeGreaterThan(400);
+  });
+
   it('drops features that lie outside the circle', () => {
     const far: Feature[] = [
       { kind: 'park', ring: closedSquare(centre.lat + 0.05, centre.lon, 0.001).slice(0, -1), height: 0 },
@@ -90,6 +115,30 @@ describe('fetchArea', () => {
     ]);
     expect(features[0]!.ring).toHaveLength(4);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the centre line of a road and takes its width from the type', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json({
+          elements: [
+            {
+              type: 'way',
+              tags: { highway: 'primary' },
+              geometry: [
+                { lat: centre.lat, lon: centre.lon },
+                { lat: centre.lat + 0.0005, lon: centre.lon + 0.0005 },
+              ],
+            },
+          ],
+        }),
+      ),
+    );
+    const [road] = await fetchArea(centre, 250);
+    expect(road?.kind).toBe('road');
+    expect(road?.width).toBe(14);
+    expect(road?.ring).toHaveLength(2);
   });
 
   it('falls back to the next Overpass mirror when one fails', async () => {

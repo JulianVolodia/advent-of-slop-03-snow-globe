@@ -21,11 +21,11 @@ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
 }).addTo(map);
 
-const area = L.circle([0, 0], { radius: 250, color: '#2b6cb0', weight: 2, fillOpacity: 0.12 });
+const area = L.circle([0, 0], { radius: 100, color: '#2b6cb0', weight: 2, fillOpacity: 0.12 });
 let picked: LatLon | null = null;
 
 const globe = new SnowGlobe(el<HTMLCanvasElement>('globe'));
-globe.setCity([], 250);
+globe.setCity([], 100);
 
 function radius(): number {
   return Number(radiusInput.value);

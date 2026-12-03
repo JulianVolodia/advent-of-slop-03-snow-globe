@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 const CENTRE = { lat: 52.2297, lon: 21.0122 };
 
-// Overpass `out geom` answer: three buildings and a park, all within the 250 m default radius.
+// Overpass `out geom` answer: three buildings and a park, all within the 100 m default radius.
 function overpassFixture() {
   const box = (dLat: number, dLon: number, size: number) => {
     const lat = CENTRE.lat + dLat;
@@ -58,8 +58,8 @@ test.describe('page', () => {
     await open(page, []);
     await expect(page.locator('#make')).toBeDisabled();
     await expect(page.locator('#status')).toHaveText('Click the map to pick a place.');
-    await expect(page.locator('#radius')).toHaveValue('250');
-    await expect(page.locator('#radius-out')).toHaveText('250 m');
+    await expect(page.locator('#radius')).toHaveValue('100');
+    await expect(page.locator('#radius-out')).toHaveText('100 m');
   });
 });
 

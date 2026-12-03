@@ -77,8 +77,13 @@ export class SnowGlobe {
     const buildings: THREE.BufferGeometry[] = [];
     const parks: THREE.BufferGeometry[] = [];
     const water: THREE.BufferGeometry[] = [];
+    const roads: THREE.BufferGeometry[] = [];
 
     features.forEach((feature, index) => {
+      if (feature.kind === 'road') {
+        roads.push(roadRibbon(feature.rings as [Pt, Pt], feature.width ?? 6, k, GROUND_Y + 0.008));
+        return;
+      }
       const shape = new THREE.Shape(feature.rings.map(([x, z]) => new THREE.Vector2(x * k, -z * k)));
       if (feature.kind === 'building') {
         const height = feature.height * k;
@@ -102,6 +107,7 @@ export class SnowGlobe {
     addMesh(buildings, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }));
     addMesh(parks, new THREE.MeshStandardMaterial({ color: '#a9c79a', roughness: 1 }));
     addMesh(water, new THREE.MeshStandardMaterial({ color: '#7fb3d5', roughness: 0.3, metalness: 0.1 }));
+    addMesh(roads, new THREE.MeshBasicMaterial({ color: '#141414', side: THREE.DoubleSide }));
   }
 
   // The wooden platform: a cylinder of the globe's radius, one third of the whole height, with a brass ring on top.
@@ -227,6 +233,48 @@ export class SnowGlobe {
     this.renderer.render(this.scene, this.camera);
     requestAnimationFrame(this.frame);
   };
+}
+
+type Pt = [number, number];
+
+// A road segment as a flat strip of the real width (metres times k), plus a square at each end so bends have no gaps.
+function roadRibbon(seg: [Pt, Pt], width: number, k: number, y: number): THREE.BufferGeometry {
+  const [a, b] = seg;
+  const ax = a[0] * k;
+  const az = a[1] * k;
+  const bx = b[0] * k;
+  const bz = b[1] * k;
+  const h = (width * k) / 2;
+  const len = Math.hypot(bx - ax, bz - az);
+  const positions: number[] = [];
+  const addQuad = (p: Pt[]): void => {
+    // Two triangles: p0 p1 p2 and p0 p2 p3.
+    for (const i of [0, 1, 2, 0, 2, 3]) positions.push(p[i]![0], y, p[i]![1]);
+  };
+  if (len > 0) {
+    const nx = (-(bz - az) / len) * h;
+    const nz = ((bx - ax) / len) * h;
+    addQuad([
+      [ax + nx, az + nz],
+      [bx + nx, bz + nz],
+      [bx - nx, bz - nz],
+      [ax - nx, az - nz],
+    ]);
+  }
+  for (const [cx, cz] of [
+    [ax, az],
+    [bx, bz],
+  ] as Pt[]) {
+    addQuad([
+      [cx - h, cz - h],
+      [cx + h, cz - h],
+      [cx + h, cz + h],
+      [cx - h, cz + h],
+    ]);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  return geometry;
 }
 
 // Vertex colours: roofs (faces pointing up) stay white like snow, walls take the building's colour.
