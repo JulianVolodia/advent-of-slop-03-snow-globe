@@ -9,10 +9,6 @@ const CUT_RADIUS = Math.sqrt(1 - CUT_Y * CUT_Y); // radius of that flat edge, ab
 const GROUND_Y = -0.6; // top of the snowy platform
 const GROUND_RADIUS = 0.6;
 const SNOW_COUNT = 1400;
-// Buildings are drawn taller than life so they read at this size. The floor sits at GROUND_Y = -0.85,
-// so the highest roof is at -0.85 + 1.3 = 0.45, still under the glass (at least 0.89 high on this radius).
-const VERTICAL = 7;
-const MAX_HEIGHT = 1.3;
 const WALLS = ['#e8d8c4', '#d9c7b0', '#c9d6df', '#f1e7d0', '#b9c4cc', '#e3b8a4', '#d7e3c8'];
 
 export class SnowGlobe {
@@ -74,6 +70,7 @@ export class SnowGlobe {
     });
     this.city.clear();
 
+    // True scale: one metre on the ground is k scene units, both across and up, so heights match the footprints.
     const k = GROUND_RADIUS / radius;
     const buildings: THREE.BufferGeometry[] = [];
     const parks: THREE.BufferGeometry[] = [];
@@ -82,7 +79,7 @@ export class SnowGlobe {
     features.forEach((feature, index) => {
       const shape = new THREE.Shape(feature.rings.map(([x, z]) => new THREE.Vector2(x * k, -z * k)));
       if (feature.kind === 'building') {
-        const height = Math.min(feature.height * k * VERTICAL, MAX_HEIGHT);
+        const height = feature.height * k;
         const geometry = new THREE.ExtrudeGeometry(shape, { depth: height, bevelEnabled: false });
         geometry.rotateX(-Math.PI / 2);
         geometry.translate(0, GROUND_Y, 0);
