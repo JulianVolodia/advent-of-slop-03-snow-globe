@@ -7,8 +7,10 @@ import type { Projected } from './geo';
 const GROUND_Y = -0.85;
 const GROUND_RADIUS = 0.45;
 const SNOW_COUNT = 1400;
-const VERTICAL = 2.5; // buildings are drawn taller than life so they read at this size
-const MAX_HEIGHT = 0.7;
+// Buildings are drawn taller than life so they read at this size. The floor sits at GROUND_Y = -0.85,
+// so the highest roof is at -0.85 + 1.3 = 0.45, still under the glass (at least 0.89 high on this radius).
+const VERTICAL = 7;
+const MAX_HEIGHT = 1.3;
 const WALLS = ['#e8d8c4', '#d9c7b0', '#c9d6df', '#f1e7d0', '#b9c4cc', '#e3b8a4', '#d7e3c8'];
 
 export class SnowGlobe {
