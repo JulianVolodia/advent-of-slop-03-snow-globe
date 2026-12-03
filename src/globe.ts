@@ -4,6 +4,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Projected } from './geo';
 
 // Scene units: the glass dome has radius 1 and is centred on the origin.
+const CUT_Y = -0.9; // the glass is cut flat here and sits on the base
+const CUT_RADIUS = Math.sqrt(1 - CUT_Y * CUT_Y); // radius of that flat edge, about 0.44
 const GROUND_Y = -0.85;
 const GROUND_RADIUS = 0.45;
 const SNOW_COUNT = 1400;
@@ -103,10 +105,29 @@ export class SnowGlobe {
     addMesh(water, new THREE.MeshStandardMaterial({ color: '#7fb3d5', roughness: 0.3, metalness: 0.1 }));
   }
 
-  private makeBase(): THREE.Mesh {
-    const geometry = new THREE.CylinderGeometry(1.08, 1.15, 0.3, 96);
-    geometry.translate(0, -1.1, 0);
-    return new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: '#6b4423', roughness: 0.7 }));
+  // A wooden base that starts at the cut edge of the glass and flares out below it, like a real snow globe.
+  private makeBase(): THREE.Group {
+    const profile = [
+      new THREE.Vector2(0, -1.25),
+      new THREE.Vector2(1.12, -1.25),
+      new THREE.Vector2(1.12, -1.12),
+      new THREE.Vector2(1.04, -1.0),
+      new THREE.Vector2(0.75, -0.92),
+      new THREE.Vector2(CUT_RADIUS, CUT_Y),
+    ];
+    const wood = new THREE.Mesh(
+      new THREE.LatheGeometry(profile, 96),
+      new THREE.MeshStandardMaterial({ color: '#6b4423', roughness: 0.7, side: THREE.DoubleSide }),
+    );
+    const brass = new THREE.Mesh(
+      new THREE.TorusGeometry(CUT_RADIUS, 0.02, 16, 96),
+      new THREE.MeshStandardMaterial({ color: '#c9a24a', metalness: 0.8, roughness: 0.3 }),
+    );
+    brass.rotation.x = Math.PI / 2;
+    brass.position.y = CUT_Y;
+    const group = new THREE.Group();
+    group.add(wood, brass);
+    return group;
   }
 
   private makeFloor(): THREE.Mesh {
@@ -124,7 +145,9 @@ export class SnowGlobe {
       opacity: 0.18,
       depthWrite: false,
     });
-    return new THREE.Mesh(new THREE.SphereGeometry(1, 96, 64), material);
+    // Only the part above CUT_Y: the glass ends in a flat edge that sits on the base, as in a real globe.
+    const geometry = new THREE.SphereGeometry(1, 96, 64, 0, Math.PI * 2, 0, Math.acos(CUT_Y));
+    return new THREE.Mesh(geometry, material);
   }
 
   private makeSnow(): THREE.Points {
