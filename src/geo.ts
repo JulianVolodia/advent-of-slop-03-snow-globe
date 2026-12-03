@@ -9,8 +9,10 @@ type Pt = [number, number];
 export type Feature = { kind: Kind; ring: LatLon[]; height: number };
 export type Projected = { kind: Kind; rings: Pt[]; height: number };
 
+// Public mirrors, tried in order. overpass-api.de answered 406 to a test request, so a mirror is kept as fallback.
 const OVERPASS_ENDPOINTS = [
   'https://overpass-api.de/api/interpreter',
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
 ];
 
