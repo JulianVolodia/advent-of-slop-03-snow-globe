@@ -121,7 +121,7 @@ test.describe('snow globe', () => {
     await page.goto('/');
     await page.locator('#map').click();
     await page.locator('#make').click();
-    await expect(page.locator('#status')).toContainText('OpenStreetMap data is not available');
+    await expect(page.locator('#status')).toContainText('servers are busy');
     await expect(page.locator('#make')).toBeEnabled();
     expect(errors).toEqual([]);
   });

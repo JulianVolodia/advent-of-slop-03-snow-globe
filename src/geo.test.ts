@@ -105,6 +105,11 @@ describe('fetchArea', () => {
 
   it('throws when every mirror fails', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('down', { status: 504 })));
-    await expect(fetchArea(centre, 250)).rejects.toThrow('OpenStreetMap data is not available');
+    await expect(fetchArea(centre, 250)).rejects.toThrow('servers are busy');
+  });
+
+  it('treats an HTML error page sent with status 200 as a failed mirror, not a crash', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('<?xml version="1.0"?><html>busy</html>', { status: 200 })));
+    await expect(fetchArea(centre, 250)).rejects.toThrow('answered with an error page');
   });
 });

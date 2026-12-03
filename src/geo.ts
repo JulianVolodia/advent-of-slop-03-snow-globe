@@ -45,6 +45,13 @@ function parseHeight(tags: Record<string, string>): number {
   return 9;
 }
 
+function describe(error: unknown): string {
+  if (error instanceof Error && error.name === 'TimeoutError') return 'no answer in 20 s';
+  if (error instanceof SyntaxError) return 'answered with an error page, not data';
+  if (error instanceof Error) return error.message;
+  return 'unknown error';
+}
+
 function toFeature(way: OverpassWay): Feature | null {
   const tags = way.tags ?? {};
   const geometry = way.geometry ?? [];
@@ -67,8 +74,9 @@ export async function fetchArea(center: LatLon, radius: number): Promise<Feature
     `way["natural"="water"]${around};` +
     `);out geom;`;
 
-  let lastError: unknown = null;
+  const reasons: string[] = [];
   for (const endpoint of OVERPASS_ENDPOINTS) {
+    const host = new URL(endpoint).host;
     try {
       // Without a limit a mirror that never answers keeps the page on "Loading…" forever.
       const res = await fetch(endpoint, {
@@ -77,13 +85,16 @@ export async function fetchArea(center: LatLon, radius: number): Promise<Feature
         signal: AbortSignal.timeout(OVERPASS_TIMEOUT_MS),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      // A busy server can answer 200 with an HTML error page, so parse inside the try.
       const json = (await res.json()) as { elements: OverpassWay[] };
       return json.elements.map(toFeature).filter((f): f is Feature => f !== null);
     } catch (error) {
-      lastError = error;
+      reasons.push(`${host}: ${describe(error)}`);
     }
   }
-  throw new Error(`OpenStreetMap data is not available right now (${String(lastError)})`);
+  throw new Error(
+    `The OpenStreetMap servers are busy and did not answer. Wait a minute and press the button again. (${reasons.join('; ')})`,
+  );
 }
 
 // Metres east (x) and south (z negative going north) of the picked point, cut to a circle of `radius` metres.
