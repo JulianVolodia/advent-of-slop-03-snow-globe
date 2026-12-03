@@ -6,8 +6,8 @@ import type { Projected } from './geo';
 // Scene units: the glass dome has radius 1 and is centred on the origin.
 const CUT_Y = -0.9; // the glass is cut flat here and sits on the base
 const CUT_RADIUS = Math.sqrt(1 - CUT_Y * CUT_Y); // radius of that flat edge, about 0.44
-const GROUND_Y = -0.85;
-const GROUND_RADIUS = 0.45;
+const GROUND_Y = -0.6; // top of the snowy platform
+const GROUND_RADIUS = 0.6;
 const SNOW_COUNT = 1400;
 // Buildings are drawn taller than life so they read at this size. The floor sits at GROUND_Y = -0.85,
 // so the highest roof is at -0.85 + 1.3 = 0.45, still under the glass (at least 0.89 high on this radius).
@@ -130,10 +130,11 @@ export class SnowGlobe {
     return group;
   }
 
+  // The platform the town stands on: it tapers from the glass edge (CUT_RADIUS) up to GROUND_RADIUS, so it fits inside the dome.
   private makeFloor(): THREE.Mesh {
-    const geometry = new THREE.CircleGeometry(GROUND_RADIUS, 96);
-    geometry.rotateX(-Math.PI / 2);
-    geometry.translate(0, GROUND_Y, 0);
+    const height = GROUND_Y - CUT_Y;
+    const geometry = new THREE.CylinderGeometry(GROUND_RADIUS, CUT_RADIUS, height, 96);
+    geometry.translate(0, (GROUND_Y + CUT_Y) / 2, 0);
     return new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: '#f4f8ff', roughness: 1 }));
   }
 
