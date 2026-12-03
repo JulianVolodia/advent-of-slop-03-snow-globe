@@ -10,6 +10,7 @@ export type Feature = { kind: Kind; ring: LatLon[]; height: number };
 export type Projected = { kind: Kind; rings: Pt[]; height: number };
 
 // Public mirrors, tried in order. overpass-api.de answered 406 to a test request, so a mirror is kept as fallback.
+const OVERPASS_TIMEOUT_MS = 20_000;
 const OVERPASS_ENDPOINTS = [
   'https://overpass-api.de/api/interpreter',
   'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
@@ -69,7 +70,12 @@ export async function fetchArea(center: LatLon, radius: number): Promise<Feature
   let lastError: unknown = null;
   for (const endpoint of OVERPASS_ENDPOINTS) {
     try {
-      const res = await fetch(endpoint, { method: 'POST', body: new URLSearchParams({ data: query }) });
+      // Without a limit a mirror that never answers keeps the page on "Loading…" forever.
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        body: new URLSearchParams({ data: query }),
+        signal: AbortSignal.timeout(OVERPASS_TIMEOUT_MS),
+      });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = (await res.json()) as { elements: OverpassWay[] };
       return json.elements.map(toFeature).filter((f): f is Feature => f !== null);

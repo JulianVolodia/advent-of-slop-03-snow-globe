@@ -5,14 +5,19 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "pnpm test:unit && pnpm test:ui",
+    "test:unit": "vitest run",
+    "test:ui": "playwright test"
   },
   "packageManager": "pnpm@11.5.2",
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@types/leaflet": "^1.9.23",
     "@types/three": "^0.187.0",
     "typescript": "^7.0.2",
-    "vite": "^8.3.8"
+    "vite": "^8.3.8",
+    "vitest": "^4.1.12"
   },
   "dependencies": {
     "leaflet": "^1.9.4",
